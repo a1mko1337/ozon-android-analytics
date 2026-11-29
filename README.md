@@ -1,0 +1,1 @@
+# Ozon Analytics Android\nAPK собирается в Actions: вкладка Actions -> последний билд -> Artifacts -> OzonAnalytics-apk.\n
