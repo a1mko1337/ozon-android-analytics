@@ -1,4 +1,10 @@
-import os, sys, runpy, traceback, base64
+import os, sys, runpy, traceback, base64, importlib.util
+
+SCRIPT_MODULES = (
+    "ozon_sync", "process_ozon", "ozon_supplies", "spravka_sklad",
+    "supplier_orders", "ozon_keys", "ozon_settings", "label_pdf",
+)
+
 def start(root, ctx):
     os.environ["OZON_ROOT"] = root
     for sub in ("ozon_data", "labels", "reports"):
@@ -8,6 +14,7 @@ def start(root, ctx):
             pass
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, here)
+
     import web_assets
     for name, b64 in web_assets.FILES.items():
         data = base64.b64decode(b64)
@@ -20,6 +27,17 @@ def start(root, ctx):
                     f.write(data)
             except Exception:
                 pass
+
+    for mod in SCRIPT_MODULES:
+        try:
+            spec = importlib.util.find_spec(mod)
+            src = spec.loader.get_source(mod) if spec and spec.loader else None
+            if src:
+                with open(os.path.join(root, mod + ".py"), "w", encoding="utf-8") as f:
+                    f.write(src)
+        except Exception:
+            pass
+
     import mobile_compat
     mobile_compat.install(ctx)
     try:
