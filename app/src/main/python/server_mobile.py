@@ -1,13 +1,16 @@
-
-import os, sys, threading, runpy, traceback
+import os, sys, runpy, traceback
 def start(root, ctx):
     os.environ["OZON_ROOT"] = root
-    os.environ["OZON_CTX"] = "1"
+    for sub in ("ozon_data", "labels", "reports"):
+        try:
+            os.makedirs(os.path.join(root, sub), exist_ok=True)
+        except Exception:
+            pass
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import mobile_compat
     mobile_compat.install(ctx)
     try:
-        runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "main_web.py"), run_name="__main__")
+        runpy.run_module("main_web", run_name="__main__", alter_sys=True)
     except SystemExit:
         pass
     except Exception:
