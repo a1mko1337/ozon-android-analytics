@@ -1,4 +1,4 @@
-import os, sys, runpy, traceback
+import os, sys, runpy, traceback, base64
 def start(root, ctx):
     os.environ["OZON_ROOT"] = root
     for sub in ("ozon_data", "labels", "reports"):
@@ -6,7 +6,20 @@ def start(root, ctx):
             os.makedirs(os.path.join(root, sub), exist_ok=True)
         except Exception:
             pass
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, here)
+    import web_assets
+    for name, b64 in web_assets.FILES.items():
+        data = base64.b64decode(b64)
+        targets = [os.path.join(here, name)]
+        if name.endswith(".js"):
+            targets.append(os.path.join(root, name))
+        for t in targets:
+            try:
+                with open(t, "wb") as f:
+                    f.write(data)
+            except Exception:
+                pass
     import mobile_compat
     mobile_compat.install(ctx)
     try:
