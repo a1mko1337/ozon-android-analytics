@@ -1,14 +1,11 @@
-
 import os, sys, types, asyncio, subprocess, threading, queue, runpy
 
 def install(ctx):
     root = os.environ.get("OZON_ROOT", ".")
-    # заглушки Windows-модулей
     for name in ("win32print", "win32api", "win32con", "win32gui", "pythoncom", "pywintypes"):
         m = types.ModuleType(name)
         m.__getattr__ = lambda n: (lambda *a, **k: None)
         sys.modules.setdefault(name, m)
-    # мобильный рендер этикеток вместо WinAPI
     import label_mobile
     sys.modules["label_render"] = label_mobile
     lpw = types.ModuleType("label_print_win")
@@ -17,7 +14,7 @@ def install(ctx):
     lpw.W_MM, lpw.H_MM = 43.0, 25.0
     sys.modules["label_print_win"] = lpw
     sys.modules["label_print"] = types.ModuleType("label_print")
-    # перехват asyncio.create_subprocess_exec -> запуск скриптов в потоке
+
     class FakeProc:
         def __init__(self, script, args, cwd):
             self.pid = 1
@@ -33,12 +30,13 @@ def install(ctx):
             import io, contextlib
             buf = io.StringIO()
             old_argv, old_cwd = sys.argv, os.getcwd()
+            mod = os.path.splitext(os.path.basename(self._script))[0]
             try:
                 os.chdir(self._cwd or root)
                 sys.argv = [self._script] + list(self._args)
                 with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
                     try:
-                        runpy.run_path(self._script, run_name="__main__")
+                        runpy.run_module(mod, run_name="__main__", alter_sys=True)
                         self.returncode = 0
                     except SystemExit as e:
                         self.returncode = int(e.code or 0)
@@ -46,7 +44,7 @@ def install(ctx):
                         import traceback; traceback.print_exc()
                         self.returncode = 1
             finally:
-                sys.argv, _ = old_argv, None
+                sys.argv = old_argv
                 os.chdir(old_cwd)
                 for line in buf.getvalue().splitlines():
                     self._q.put(line.encode("utf-8") + b"\n")
@@ -63,12 +61,13 @@ def install(ctx):
             return self.returncode
         def kill(self):
             self.returncode = self.returncode or 1
+
     async def fake_exec(prog, *args, **kw):
         script = args[1] if args and args[0] == "-u" else (args[0] if args else "")
         rest = args[2:] if args and args[0] == "-u" else args[1:]
         return FakeProc(script, rest, kw.get("cwd"))
     asyncio.create_subprocess_exec = fake_exec
-    # перехват Windows-команд subprocess
+
     real_run = subprocess.run
     def fake_run(cmd, *a, **k):
         c = cmd if isinstance(cmd, str) else " ".join(map(str, cmd))
